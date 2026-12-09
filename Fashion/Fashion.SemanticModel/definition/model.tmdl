@@ -1,0 +1,24 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["SourceFolder","transactions","products","stores","customers","employees","discounts","_Measures"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table transactions
+ref table products
+ref table stores
+ref table customers
+ref table employees
+ref table discounts
+ref table DateTable
+ref table _Measures
+

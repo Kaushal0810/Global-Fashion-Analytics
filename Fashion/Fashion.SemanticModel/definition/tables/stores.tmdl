@@ -1,0 +1,86 @@
+table stores
+	lineageTag: bed2f245-4ce8-480e-b64d-7ce3c03f56da
+
+	column 'Store ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: beb83717-e2cb-47cc-bf60-059e69f5559c
+		summarizeBy: none
+		sourceColumn: Store ID
+
+	column 'Store Name'
+		dataType: string
+		lineageTag: 583a0d46-7c70-4924-997a-0bfd579fee44
+		summarizeBy: none
+		sourceColumn: Store Name
+
+	column City
+		dataType: string
+		lineageTag: a6825174-8f59-4514-a5b6-88f2b0942a44
+		dataCategory: City
+		summarizeBy: none
+		sourceColumn: City
+
+	column Country
+		dataType: string
+		lineageTag: ba75510f-91a8-4677-8e85-8eaa43f05661
+		dataCategory: Country
+		summarizeBy: none
+		sourceColumn: Country
+
+	column 'Number of Employees'
+		dataType: int64
+		formatString: 0
+		lineageTag: 45ef7d26-f1dd-43ca-8c89-be086e67e049
+		summarizeBy: none
+		sourceColumn: Number of Employees
+
+	column 'ZIP Code'
+		dataType: string
+		lineageTag: 2d2a19db-0458-40c9-b96a-a6eb4a6f1430
+		dataCategory: PostalCode
+		summarizeBy: none
+		sourceColumn: ZIP Code
+
+	column Latitude
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 44e56c7a-bfac-47d6-b261-9e3c6fa22f82
+		dataCategory: Latitude
+		summarizeBy: none
+		sourceColumn: Latitude
+
+	column Longitude
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6978808a-b102-4aba-a120-c5ff9faa8eb2
+		dataCategory: Longitude
+		summarizeBy: none
+		sourceColumn: Longitude
+
+	partition stores = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(SourceFolder),
+				    Pick = Table.SelectRows(Source, each [Name] = "stores.csv"),
+				    Raw = Csv.Document(Pick{0}[Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true])
+				    ,
+				    Typed = Table.TransformColumnTypes(Headers, {{"Store ID", Int64.Type},{"Country", type text},{"City", type text},{"Store Name", type text},{"Number of Employees", Int64.Type},{"ZIP Code", type text},{"Latitude", type number},{"Longitude", type number}}, "en-US"),
+				    CountryMap = {{"Deutschland","Germany"},{"España","Spain"},{"中国","China"}},
+				    CityMap = {{"München","Munich"},{"Köln","Cologne"},{"Lisboa","Lisbon"},{"Sevilla","Seville"},{"上海","Shanghai"},{"北京","Beijing"},{"广州","Guangzhou"},{"深圳","Shenzhen"},{"重庆","Chongqing"}},
+				    Lookup = (map as list, v as nullable text) as nullable text => let hit = List.First(List.Select(map, each _{0} = v), null) in if hit = null then v else hit{1},
+				    FixCountry = Table.TransformColumns(Typed, {{"Country", each Lookup(CountryMap, _), type text}}),
+				    FixCity = Table.TransformColumns(FixCountry, {{"City", each Lookup(CityMap, _), type text}}),
+				    StoreName = Table.TransformColumns(FixCity, {{"Store Name", each _, type text}}),
+				    Renamed = Table.AddColumn(Table.RemoveColumns(StoreName, {"Store Name"}), "Store Name", each "Store " & [City], type text),
+				    NoDup = Table.Distinct(Renamed, {"Store ID"}),
+				    Ordered = Table.ReorderColumns(NoDup, {"Store ID","Store Name","City","Country","Number of Employees","ZIP Code","Latitude","Longitude"})
+				in
+				    Ordered
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

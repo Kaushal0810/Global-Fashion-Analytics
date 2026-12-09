@@ -1,0 +1,207 @@
+table _Measures
+	lineageTag: 3123b189-5157-4782-8aca-364293e29670
+
+	/// Revenue from sale lines before returns.
+	measure 'Gross Sales' = CALCULATE ( SUM ( transactions[Line Total] ), transactions[Transaction Type] = "Sale" )
+		formatString: \$#,0;(\$#,0)
+		displayFolder: 1 Sales
+		lineageTag: 747dd55b-aba7-487c-89d1-dc7008d5bc54
+
+	/// Value refunded on return lines (shown as a positive number).
+	measure 'Total Returns' = -CALCULATE ( SUM ( transactions[Line Total] ), transactions[Transaction Type] = "Return" )
+		formatString: \$#,0;(\$#,0)
+		displayFolder: 2 Returns
+		lineageTag: 76b939d4-f860-4d67-b2eb-fd745f777bbf
+
+	/// Net revenue = sales minus refunds. Line Total is signed (returns are negative) and already includes discounts and refund adjustments.
+	measure 'Total Revenue' = SUM ( transactions[Line Total] )
+		formatString: \$#,0;(\$#,0)
+		displayFolder: 1 Sales
+		lineageTag: 29d8d5f7-f672-4d01-aa79-d0d719c07904
+
+	measure 'Units Sold' = CALCULATE ( SUM ( transactions[Quantity] ), transactions[Transaction Type] = "Sale" )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: 8353df35-41e2-4bf9-b840-c607d9fd4487
+
+	measure 'Units Returned' = CALCULATE ( SUM ( transactions[Quantity] ), transactions[Transaction Type] = "Return" )
+		formatString: #,0
+		displayFolder: 2 Returns
+		lineageTag: 77807d14-ecb2-4f00-892c-68442fcca338
+
+	/// Sale invoices only (return invoices excluded).
+	measure Invoices = CALCULATE ( DISTINCTCOUNT ( transactions[Invoice ID] ), transactions[Transaction Type] = "Sale" )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: 91d0f40b-67d6-4a0e-bab3-241e20cfcb36
+
+	/// Average order value = gross sales / sale invoices.
+	measure AOV = DIVIDE ( [Gross Sales], [Invoices] )
+		formatString: \$#,0.00
+		displayFolder: 1 Sales
+		lineageTag: 55f402ab-6a5f-4b3e-90c4-d6a0ce2da1ff
+
+	/// Average items per sale invoice.
+	measure 'Avg Basket Size' = DIVIDE ( [Units Sold], [Invoices] )
+		formatString: 0.00
+		displayFolder: 1 Sales
+		lineageTag: 189242d9-cf6c-4115-a0df-7a3fc96fe65e
+
+	/// Distinct products with at least one sale (formerly "Total SKU").
+	measure 'Products Sold' = CALCULATE ( DISTINCTCOUNT ( transactions[Product ID] ), transactions[Transaction Type] = "Sale" )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: 2eba9658-e59b-4649-99c8-75c6c0b8a6ec
+
+	/// Month-over-month growth. Needs the DateTable relationship, which the old model did not have.
+	measure 'Revenue Growth %' =
+			VAR CurrentRev = [Total Revenue]
+			VAR PriorMonthRev =
+			    CALCULATE ( [Total Revenue], DATEADD ( DateTable[Date], -1, MONTH ) )
+			RETURN
+			    IF ( ISBLANK ( PriorMonthRev ) || PriorMonthRev = 0, BLANK (), DIVIDE ( CurrentRev - PriorMonthRev, PriorMonthRev ) )
+		formatString: 0.0%
+		displayFolder: 1 Sales
+		lineageTag: 354e2727-cb55-4794-b9ff-238390de87bd
+
+	/// Share of revenue among the products currently in view.
+	measure 'Revenue Share %' = DIVIDE ( [Total Revenue], CALCULATE ( [Total Revenue], ALLSELECTED ( products ) ) )
+		formatString: 0.0%
+		displayFolder: 3 Category
+		lineageTag: 7606ac18-937b-4b9d-8723-17c4ec3b8207
+
+	/// Category with the highest revenue (fixes the old measure that returned a table).
+	measure 'Top Category' = CONCATENATEX ( TOPN ( 1, ALLSELECTED ( products[Category] ), [Total Revenue], DESC ), products[Category], ", " )
+		formatString: General
+		displayFolder: 3 Category
+		lineageTag: 9dbe3f3d-6e6c-49f1-a0aa-8443c7acbc93
+
+	measure 'Top Category Share %' =
+			VAR TopCat = TOPN ( 1, ALLSELECTED ( products[Category] ), [Total Revenue], DESC )
+			RETURN
+			    DIVIDE ( CALCULATE ( [Total Revenue], TopCat ), CALCULATE ( [Total Revenue], ALLSELECTED ( products[Category] ) ) )
+		formatString: 0.0%
+		displayFolder: 3 Category
+		lineageTag: 38cd5cb4-6d69-4e1f-876b-d71e200f4fbc
+
+	/// Refunded value / gross sales. Works at any level (category, city, month) so a separate category measure is not needed.
+	measure 'Return Rate %' = DIVIDE ( [Total Returns], [Gross Sales] )
+		formatString: 0.0%
+		displayFolder: 2 Returns
+		lineageTag: 6987ac56-ae24-4665-9fdb-6677e61b6827
+
+	measure 'Highest Return Rate' = MAXX ( VALUES ( products[Category] ), [Return Rate %] )
+		formatString: 0.0%
+		displayFolder: 2 Returns
+		lineageTag: 5ee6434c-b154-4923-951b-e12ffd951f57
+
+	measure 'Highest Return Category' = CONCATENATEX ( TOPN ( 1, VALUES ( products[Category] ), [Return Rate %], DESC ), products[Category], ", " )
+		formatString: General
+		displayFolder: 2 Returns
+		lineageTag: 3593adf0-9ea7-41a6-9dcb-bf529b0a7dc4
+
+	measure 'Total Active Customers' = CALCULATE ( DISTINCTCOUNT ( transactions[Customer ID] ), transactions[Transaction Type] = "Sale" )
+		formatString: #,0
+		displayFolder: 4 Customers
+		lineageTag: f67a7379-04b6-4c58-b21e-fb3b330cf82b
+
+	/// Active customers; slices by country/city through the stores relationship.
+	measure 'Customers by Region' = [Total Active Customers]
+		formatString: #,0
+		displayFolder: 4 Customers
+		lineageTag: 4f27810a-b565-4f41-84d6-cf284443ce2b
+
+	/// Net revenue per active customer in the selected region.
+	measure 'Avg Spend per Region' = DIVIDE ( [Total Revenue], [Customers by Region] )
+		formatString: \$#,0.00
+		displayFolder: 4 Customers
+		lineageTag: fd8ede28-6b33-4441-816f-ba24076e0007
+
+	measure 'Repeat Customers' = CALCULATE ( [Total Active Customers], customers[Customer Segment] = "Repeat Customer" )
+		formatString: #,0
+		displayFolder: 4 Customers
+		lineageTag: 7578166c-0b32-4423-84e9-de7acbf4c22b
+
+	measure 'New Customers' = CALCULATE ( [Total Active Customers], customers[Customer Segment] = "New Customer" )
+		formatString: #,0
+		displayFolder: 4 Customers
+		lineageTag: e9b61ed0-7a4b-4333-8950-9f60bbca065f
+
+	measure '% Revenue from Repeat' = DIVIDE ( CALCULATE ( [Gross Sales], customers[Customer Segment] = "Repeat Customer" ), [Gross Sales] )
+		formatString: 0.0%
+		displayFolder: 4 Customers
+		lineageTag: 1b3ecc73-229b-4f69-a354-fd7df468a722
+
+	/// New : Repeat customers, written as 1 : x.
+	measure 'New vs Repeat Ratio (Text)' =
+			VAR Ratio = DIVIDE ( [Repeat Customers], [New Customers] )
+			RETURN
+			    IF ( ISBLANK ( Ratio ), "n/a", "1 : " & FORMAT ( Ratio, "0.0" ) )
+		formatString: General
+		displayFolder: 4 Customers
+		lineageTag: 953f9ac3-b784-4764-a136-a71d9af26fb2
+
+	measure 'Promo Revenue' = CALCULATE ( [Gross Sales], transactions[Discount] > 0 )
+		formatString: \$#,0;(\$#,0)
+		displayFolder: 5 Promotions
+		lineageTag: 4091c9f4-3f35-43eb-b535-e96736ab6387
+
+	measure 'Regular Revenue' = CALCULATE ( [Gross Sales], transactions[Discount] = 0 )
+		formatString: \$#,0;(\$#,0)
+		displayFolder: 5 Promotions
+		lineageTag: 70136a64-8538-42b8-ad45-b72ae0fc208b
+
+	measure '% Sales Under Promotion' = DIVIDE ( [Promo Revenue], [Gross Sales] )
+		formatString: 0.0%
+		displayFolder: 5 Promotions
+		lineageTag: c74fc735-5fdc-474c-b829-30a9c31487e1
+
+	/// Average revenue per sub-category per day, on days that sub-category was on promotion.
+	measure 'Avg Daily Revenue (Promo)' =
+			VAR Base =
+			    ADDCOLUMNS (
+			        SUMMARIZE ( transactions, DateTable[Date], products[Sub Category] ),
+			        "@Rev", [Gross Sales],
+			        "@Promo", CALCULATE ( MAX ( transactions[Discount] ) ) > 0
+			    )
+			RETURN
+			    AVERAGEX ( FILTER ( Base, [@Promo] ), [@Rev] )
+		formatString: \$#,0
+		displayFolder: 5 Promotions
+		lineageTag: 4ae3aa9a-e9dd-4e49-b21c-cd726c27405e
+
+	/// Average revenue per sub-category per day, on days it was not on promotion.
+	measure 'Avg Daily Revenue (Regular)' =
+			VAR Base =
+			    ADDCOLUMNS (
+			        SUMMARIZE ( transactions, DateTable[Date], products[Sub Category] ),
+			        "@Rev", [Gross Sales],
+			        "@Promo", CALCULATE ( MAX ( transactions[Discount] ) ) > 0
+			    )
+			RETURN
+			    AVERAGEX ( FILTER ( Base, NOT [@Promo] ), [@Rev] )
+		formatString: \$#,0
+		displayFolder: 5 Promotions
+		lineageTag: 566b8e7b-9a9e-4578-85dc-2cff6ddf9f6b
+
+	/// Promo vs regular daily revenue per sub-category. Descriptive comparison, not proof of causation.
+	measure 'Sales Lift %' = DIVIDE ( [Avg Daily Revenue (Promo)] - [Avg Daily Revenue (Regular)], [Avg Daily Revenue (Regular)] )
+		formatString: 0.0%
+		displayFolder: 5 Promotions
+		lineageTag: df58da92-7648-4883-89e6-27693f3f08dc
+
+	column Dummy
+		dataType: int64
+		isHidden
+		lineageTag: 1e2b0a72-e793-48f5-9ac6-0a67f445cc7b
+		summarizeBy: none
+		sourceColumn: Dummy
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Dummy = Int64.Type], {})
+				in
+				    Source
+

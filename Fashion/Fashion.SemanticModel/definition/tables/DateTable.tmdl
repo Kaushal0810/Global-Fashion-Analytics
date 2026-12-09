@@ -1,0 +1,72 @@
+table DateTable
+	lineageTag: 6aa81286-1cea-4e28-9032-1184848ddaa4
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: dd-mmm-yyyy
+		lineageTag: 7a3e5f56-ece0-4a2d-a7ef-bdca865c00f2
+		summarizeBy: none
+		sourceColumn: [Date]
+
+	column Year = YEAR ( DateTable[Date] )
+		dataType: int64
+		formatString: 0
+		lineageTag: 0b6d3146-eeb8-4ef4-bbee-b5fc4eb95ddf
+		summarizeBy: none
+
+	column MonthNo = MONTH ( DateTable[Date] )
+		dataType: int64
+		formatString: 0
+		lineageTag: e462c0cf-6392-41e8-8df1-0ffe9c82d0f7
+		summarizeBy: none
+
+	column Month = FORMAT ( DateTable[Date], "MMM" )
+		dataType: string
+		lineageTag: 8532c70f-6185-43b0-ab01-144e0323ad8f
+		summarizeBy: none
+		sortByColumn: MonthNo
+
+	column YearMonthNo = YEAR ( DateTable[Date] ) * 100 + MONTH ( DateTable[Date] )
+		dataType: int64
+		formatString: 0
+		lineageTag: 1d2b693a-bfe6-4725-8e0f-e10d994b60fb
+		summarizeBy: none
+
+	column 'Month Year' = FORMAT ( DateTable[Date], "MMM yyyy" )
+		dataType: string
+		lineageTag: 4d413e3c-5544-4fce-b829-fc7cced8b23a
+		summarizeBy: none
+		sortByColumn: YearMonthNo
+
+	column Quarter = "Q" & ROUNDUP ( MONTH ( DateTable[Date] ) / 3, 0 )
+		dataType: string
+		lineageTag: 5afb6cf4-adc2-4cb6-9e1a-bc3d260584f2
+		summarizeBy: none
+
+	column DayOfWeekNum = WEEKDAY ( DateTable[Date], 2 )
+		dataType: int64
+		formatString: 0
+		lineageTag: 7c57c093-d363-4df8-8cd9-4d8f966a75f9
+		summarizeBy: none
+
+	column 'Day Name' = FORMAT ( DateTable[Date], "ddd" )
+		dataType: string
+		lineageTag: f7bba7ba-49b3-499f-b71c-f971ac0386ee
+		summarizeBy: none
+		sortByColumn: DayOfWeekNum
+
+	column 'Is Weekend' = IF ( WEEKDAY ( DateTable[Date], 2 ) >= 6, "Weekend", "Weekday" )
+		dataType: string
+		lineageTag: 9f9c947f-8753-457c-a06e-e7686ca193bd
+		summarizeBy: none
+
+	partition DateTable = calculated
+		mode: import
+		source =
+				CALENDAR (
+				    DATE ( YEAR ( MIN ( transactions[Date] ) ), 1, 1 ),
+				    DATE ( YEAR ( MAX ( transactions[Date] ) ), 12, 31 )
+				)
+

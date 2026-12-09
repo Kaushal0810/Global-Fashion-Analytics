@@ -1,0 +1,57 @@
+table products
+	lineageTag: 4e2523f9-df37-4446-87f2-b694d76abfe5
+
+	column 'Product ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: 9b2d6e56-6b55-4480-a121-c2f07d68646b
+		summarizeBy: none
+		sourceColumn: Product ID
+
+	column Category
+		dataType: string
+		lineageTag: 5b863215-4863-401e-a896-e302f5c54845
+		summarizeBy: none
+		sourceColumn: Category
+
+	column 'Sub Category'
+		dataType: string
+		lineageTag: 5b2cc0bf-1e8b-461c-a846-69b2585b641b
+		summarizeBy: none
+		sourceColumn: Sub Category
+
+	column Color
+		dataType: string
+		lineageTag: 9892d3b3-a867-4e19-9b3d-df33160a18e3
+		summarizeBy: none
+		sourceColumn: Color
+
+	column Sizes
+		dataType: string
+		lineageTag: ac37f178-76aa-4b88-9e7b-4777b67d9767
+		summarizeBy: none
+		sourceColumn: Sizes
+
+	column 'Production Cost'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: b364c7cf-6cf3-4aff-86d6-1eb4677b4d0c
+		summarizeBy: none
+		sourceColumn: Production Cost
+
+	partition products = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(SourceFolder),
+				    Pick = Table.SelectRows(Source, each [Name] = "products.csv"),
+				    Raw = Csv.Document(Pick{0}[Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true])
+				    ,
+				    Typed = Table.TransformColumnTypes(Headers, {{"Product ID", Int64.Type},{"Category", type text},{"Sub Category", type text},{"Color", type text},{"Sizes", type text},{"Production Cost", type number}}, "en-US"),
+				    Keep = Table.SelectColumns(Typed, {"Product ID","Category","Sub Category","Color","Sizes","Production Cost"}),
+				    NoDup = Table.Distinct(Keep, {"Product ID"}),
+				    Clean = Table.TransformColumns(NoDup, {{"Category", Text.Trim, type text},{"Sub Category", Text.Trim, type text},{"Color", each if _ = null or Text.Trim(_) = "" then "Not Specified" else Text.Proper(Text.Trim(_)), type text},{"Sizes", each if _ = null or Text.Trim(_) = "" then "Not Specified" else Text.Trim(_), type text}})
+				in
+				    Clean
+

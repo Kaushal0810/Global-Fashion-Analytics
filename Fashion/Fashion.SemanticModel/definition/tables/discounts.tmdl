@@ -1,0 +1,63 @@
+table discounts
+	lineageTag: be4eb4a1-9609-4845-9dde-f413109bc7ac
+
+	column Start
+		dataType: dateTime
+		formatString: dd-mmm-yyyy
+		lineageTag: 5ef2711c-f1e7-4d80-9f43-da3c01214183
+		summarizeBy: none
+		sourceColumn: Start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column End
+		dataType: dateTime
+		formatString: dd-mmm-yyyy
+		lineageTag: b64bbb80-83d5-452c-a5cc-886f3b581e2b
+		summarizeBy: none
+		sourceColumn: End
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Discount
+		dataType: double
+		formatString: 0%
+		lineageTag: af9be386-8b09-4196-abc9-489f4d4a7da7
+		summarizeBy: none
+		sourceColumn: Discount
+
+	column Category
+		dataType: string
+		lineageTag: fced0196-c968-414f-a4e2-9cc971c044f5
+		summarizeBy: none
+		sourceColumn: Category
+
+	column 'Sub Category'
+		dataType: string
+		lineageTag: a367fd6d-cf75-409a-bd3a-d2294e47d47f
+		summarizeBy: none
+		sourceColumn: Sub Category
+
+	column 'Duration (Days)'
+		dataType: int64
+		formatString: 0
+		lineageTag: 296383bb-c3f5-4cca-9569-9863cede132c
+		summarizeBy: none
+		sourceColumn: Duration (Days)
+
+	partition discounts = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(SourceFolder),
+				    Pick = Table.SelectRows(Source, each [Name] = "discounts.csv"),
+				    Raw = Csv.Document(Pick{0}[Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true])
+				    ,
+				    Renamed = Table.RenameColumns(Headers, {{"Discont","Discount"}}, MissingField.Ignore),
+				    Keep = Table.SelectColumns(Renamed, {"Start","End","Discount","Category","Sub Category"}),
+				    Typed = Table.TransformColumnTypes(Keep, {{"Start", type date},{"End", type date},{"Discount", type number},{"Category", type text},{"Sub Category", type text}}, "en-US"),
+				    Duration = Table.AddColumn(Typed, "Duration (Days)", each Duration.Days([End] - [Start]) + 1, Int64.Type)
+				in
+				    Duration
+

@@ -1,0 +1,84 @@
+table customers
+	lineageTag: 9e4cf5d6-c316-442b-8adc-a02e0e88e589
+
+	column 'Customer ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: 21461da5-5ee6-4fa5-8060-3fc09f225e11
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column Name
+		dataType: string
+		lineageTag: 714c04ad-0c71-419b-a879-bcc7c4b09c68
+		summarizeBy: none
+		sourceColumn: Name
+
+	column City
+		dataType: string
+		lineageTag: 63449292-a3f1-4e9f-be0b-84b3741bd675
+		summarizeBy: none
+		sourceColumn: City
+
+	column Country
+		dataType: string
+		lineageTag: 97b06ec6-0da9-41a0-b974-6977e4c4d796
+		summarizeBy: none
+		sourceColumn: Country
+
+	column Gender
+		dataType: string
+		lineageTag: 1ac86a3b-4393-4ccd-bd3c-3570b1db322a
+		summarizeBy: none
+		sourceColumn: Gender
+
+	column 'Date Of Birth'
+		dataType: dateTime
+		formatString: dd-mmm-yyyy
+		lineageTag: 15030d87-3aa6-43e7-b337-ca634e3a174f
+		summarizeBy: none
+		sourceColumn: Date Of Birth
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Age
+		dataType: int64
+		formatString: 0
+		lineageTag: 0bbf6b9a-4739-461d-9436-7c995885200a
+		summarizeBy: none
+		sourceColumn: Age
+
+	column 'Age Group'
+		dataType: string
+		lineageTag: fe152c28-59fc-48ac-8fae-662c21c1fa52
+		summarizeBy: none
+		sourceColumn: Age Group
+
+	column 'Customer Segment' =
+			VAR SaleInvoices =
+			    CALCULATE ( DISTINCTCOUNT ( transactions[Invoice ID] ), transactions[Transaction Type] = "Sale" )
+			RETURN
+			    SWITCH ( TRUE (), SaleInvoices > 1, "Repeat Customer", SaleInvoices = 1, "New Customer", "No Purchases" )
+		dataType: string
+		lineageTag: 68107676-27a3-4c12-9201-1b27bf5bd8ba
+		summarizeBy: none
+
+	partition customers = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(SourceFolder & "\customers"),
+				    CsvOnly = Table.SelectRows(Source, each Text.Lower([Extension]) = ".csv" and ([Attributes]?[Hidden]? <> true)),
+				    Parsed = Table.AddColumn(CsvOnly, "Data", each Table.PromoteHeaders(Csv.Document([Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true])),
+				    Headers = Table.Combine(Parsed[Data])
+				    ,
+				    Keep = Table.SelectColumns(Headers, {"Customer ID","Name","City","Country","Gender","Date Of Birth"}, MissingField.Ignore),
+				    Typed = Table.TransformColumnTypes(Keep, {{"Customer ID", Int64.Type},{"Name", type text},{"City", type text},{"Country", type text},{"Gender", type text},{"Date Of Birth", type date}}, "en-US"),
+				    NoBlank = Table.SelectRows(Typed, each [Customer ID] <> null),
+				    NoDup = Table.Distinct(NoBlank, {"Customer ID"}),
+				    GenderMap = Table.TransformColumns(NoDup, {{"Gender", each if _ = "M" then "Male" else if _ = "F" then "Female" else if _ = null then "Unknown" else "Other", type text}}),
+				    AddAge = Table.AddColumn(GenderMap, "Age", each if [Date Of Birth] = null then null else Number.RoundDown(Duration.Days(#date(2023,12,31) - [Date Of Birth]) / 365.25), Int64.Type),
+				    AgeGroup = Table.AddColumn(AddAge, "Age Group", each let a = [Age] in if a = null then "Unknown" else if a < 25 then "18-24" else if a < 35 then "25-34" else if a < 45 then "35-44" else if a < 55 then "45-54" else "55+", type text)
+				in
+				    AgeGroup
+

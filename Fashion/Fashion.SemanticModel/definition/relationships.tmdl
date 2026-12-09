@@ -1,0 +1,20 @@
+relationship rel_tx_products
+	fromColumn: transactions.'Product ID'
+	toColumn: products.'Product ID'
+
+relationship rel_tx_stores
+	fromColumn: transactions.'Store ID'
+	toColumn: stores.'Store ID'
+
+relationship rel_tx_customers
+	fromColumn: transactions.'Customer ID'
+	toColumn: customers.'Customer ID'
+
+relationship rel_tx_employees
+	fromColumn: transactions.'Employee ID'
+	toColumn: employees.'Employee ID'
+
+relationship rel_tx_date
+	fromColumn: transactions.Date
+	toColumn: DateTable.Date
+

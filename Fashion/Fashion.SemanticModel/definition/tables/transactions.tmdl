@@ -1,0 +1,147 @@
+table transactions
+	lineageTag: 3350dfad-db8a-4879-b549-8417c3a4cea0
+
+	column 'Invoice ID'
+		dataType: string
+		lineageTag: b8db79b9-ebf5-4ea3-8513-aa95ec616a40
+		summarizeBy: none
+		sourceColumn: Invoice ID
+
+	column Line
+		dataType: int64
+		formatString: 0
+		lineageTag: b6a4ffe5-1d3a-4eff-bdc7-b7f1b7bbf3f4
+		summarizeBy: none
+		sourceColumn: Line
+
+	column Date
+		dataType: dateTime
+		formatString: dd-mmm-yyyy
+		lineageTag: 0d8c7d27-7c79-48db-9702-615392339ab6
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Time
+		dataType: dateTime
+		formatString: hh:mm:ss
+		lineageTag: 93dc67fb-fd36-4cec-a5c4-7a2ef40378f8
+		summarizeBy: none
+		sourceColumn: Time
+
+		annotation UnderlyingDateTimeDataType = Time
+
+	column 'Customer ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: e33510ee-9c30-47ba-9a39-ad8689c416e5
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column 'Product ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: a382eeb2-8b18-413f-b68e-a2324ea1fbd6
+		summarizeBy: none
+		sourceColumn: Product ID
+
+	column 'Store ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: 68687e6c-bfc4-4444-b681-00b8afe0ae21
+		summarizeBy: none
+		sourceColumn: Store ID
+
+	column 'Employee ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: f0a203d8-36fd-41a5-b18f-e26200de6fc4
+		summarizeBy: none
+		sourceColumn: Employee ID
+
+	column 'Transaction Type'
+		dataType: string
+		lineageTag: 0a88a42b-5b44-4b5b-ae9a-0cdeb9893cf1
+		summarizeBy: none
+		sourceColumn: Transaction Type
+
+	column 'Payment Method'
+		dataType: string
+		lineageTag: 51f230f8-2b79-4d8a-8c4f-9d1e9af5faca
+		summarizeBy: none
+		sourceColumn: Payment Method
+
+	column Currency
+		dataType: string
+		lineageTag: efaf6fde-fdf4-4682-a5d8-2de3191701f9
+		summarizeBy: none
+		sourceColumn: Currency
+
+	column SKU
+		dataType: string
+		lineageTag: 4b8e1f4f-7e4b-4ad7-8abd-334c63819aca
+		summarizeBy: none
+		sourceColumn: SKU
+
+	column 'Unit Price'
+		dataType: double
+		formatString: \$#,0.00;(\$#,0.00)
+		lineageTag: 66f21ab3-36b0-4d89-b09b-facab6aaf869
+		summarizeBy: none
+		sourceColumn: Unit Price
+
+	column Quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 3991e070-b718-4942-aea5-b6c5858ee6e6
+		summarizeBy: none
+		sourceColumn: Quantity
+
+	column Discount
+		dataType: double
+		formatString: 0%
+		lineageTag: e03f095c-a804-47dc-a08e-02b0fedee6ea
+		summarizeBy: none
+		sourceColumn: Discount
+
+	column 'Line Total'
+		dataType: double
+		formatString: \$#,0.00;(\$#,0.00)
+		lineageTag: c1d08b64-144e-439e-87a0-e524bc501cb8
+		summarizeBy: none
+		sourceColumn: Line Total
+
+	column 'Invoice Total'
+		dataType: double
+		formatString: \$#,0.00;(\$#,0.00)
+		lineageTag: 83c0955c-64b6-4525-9259-12771235c3df
+		summarizeBy: none
+		sourceColumn: Invoice Total
+
+	partition transactions = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(SourceFolder & "\transactions"),
+				    CsvOnly = Table.SelectRows(Source, each Text.Lower([Extension]) = ".csv" and ([Attributes]?[Hidden]? <> true)),
+				    Parsed = Table.AddColumn(CsvOnly, "Data", each Table.PromoteHeaders(Csv.Document([Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true])),
+				    Headers = Table.Combine(Parsed[Data])
+				    ,
+				    Keep = Table.SelectColumns(Headers, {"Invoice ID","Line","Customer ID","Product ID","Unit Price","Quantity","Date","Discount","Line Total","Store ID","Employee ID","Currency","SKU","Transaction Type","Payment Method","Invoice Total"}, MissingField.Ignore),
+				    Typed = Table.TransformColumnTypes(Keep, {{"Invoice ID", type text},{"Line", Int64.Type},{"Customer ID", Int64.Type},{"Product ID", Int64.Type},{"Unit Price", type number},{"Quantity", Int64.Type},{"Date", type datetime},{"Discount", type number},{"Line Total", type number},{"Store ID", Int64.Type},{"Employee ID", Int64.Type},{"Currency", type text},{"SKU", type text},{"Transaction Type", type text},{"Payment Method", type text},{"Invoice Total", type number}}, "en-US"),
+				    NoBlankRows = Table.SelectRows(Typed, each [Invoice ID] <> null and [Invoice ID] <> ""),
+				    NoDuplicates = Table.Distinct(NoBlankRows),
+				    DiscountZero = Table.ReplaceValue(NoDuplicates, null, 0, Replacer.ReplaceValue, {"Discount"}),
+				    AddTime = Table.AddColumn(DiscountZero, "Time", each Time.From([Date]), type time),
+				    DateOnly = Table.TransformColumns(AddTime, {{"Date", each Date.From(_), type date}}),
+				    Trimmed = Table.TransformColumns(DateOnly, {{"Transaction Type", Text.Trim, type text},{"Payment Method", Text.Trim, type text}}),
+				    Ordered = Table.ReorderColumns(Trimmed, {"Invoice ID","Line","Date","Time","Customer ID","Product ID","Store ID","Employee ID","Transaction Type","Payment Method","Currency","SKU","Unit Price","Quantity","Discount","Line Total","Invoice Total"}),
+				    #"Changed Type" = Table.TransformColumnTypes(Ordered,{{"Store ID", Int64.Type}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

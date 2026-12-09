@@ -23,7 +23,7 @@ The executive landing page provides a high-level health check of the business, t
 * **Key Metrics:** Total Revenue, Return Rate %, Average Basket Size.
 * **Visuals:** Monthly Revenue Trend (with Forecast), Return Rate Gauge, Top Categories.
 
-![Sales & Returns Overview](./images/Page1.png)
+![Sales & Returns Overview](./.images/Page1.png)
 
 
 ---
@@ -33,7 +33,7 @@ Analyzes market penetration and regional performance, allowing stakeholders to i
 * **Key Metrics:** Customers by Region, Avg Spend per Region, MoM/YoY Growth %.
 * **Visuals:** Country Heat Map, City-Level Sales Comparison, Small Multiples Growth Trends.
 
-![Geographic Insights](./images/Page2.png)
+![Geographic Insights](./.images/Page2.png)
 
 ---
 
@@ -42,7 +42,7 @@ Drills down into the merchandise mix, identifying which product categories drive
 * **Key Metrics:** Revenue Share %, Category Return Rate %, Active SKUs.
 * **Visuals:** Category Treemap (Size=Rev, Color=Return Rate), Return Rate Bar Chart, Category Trends.
 
-![Category & Product Insights](./images/Page3.png)
+![Category & Product Insights](./.images/Page3.png)
 
 
 ---
@@ -52,7 +52,7 @@ Evaluates the ROI of marketing and pricing strategies, distinguishing between ba
 * **Key Metrics:** Sales Lift %, % of Sales Under Promotion, Avg Daily Revenue (Promo vs. Regular).
 * **Visuals:** Discount Calendar Heat Map, Before/After Clustered Column, Promotion Impact by Category.
 
-![Promotion Effectiveness](./images/Page4.png)
+![Promotion Effectiveness](./.images/Page4.png)
 
 
 ---
@@ -62,7 +62,7 @@ Focuses on brand loyalty and purchasing habits, proving the long-term value of c
 * **Key Metrics:** New vs. Repeat Ratio, AOV by Segment, % Revenue from Repeat Customers.
 * **Visuals:** Customer Segment Donut Chart, Loyalty Trend Lines, Basket Size Analysis.
 
-![Customer Behavior](./images/Page5.png)
+![Customer Behavior](./.images/Page5.png)
 
 ## 🏗️ Technical Architecture
 

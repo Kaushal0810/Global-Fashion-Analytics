@@ -24,7 +24,7 @@ The executive landing page provides a high-level health check of the business, t
 * **Visuals:** Monthly Revenue Trend (with Forecast), Return Rate Gauge, Top Categories.
 
 ![Sales & Returns Overview](./images/Page1.png)
-*(📸 **Placeholder:** Replace this with your screenshot of Page 1)*
+
 
 ---
 
